@@ -247,7 +247,7 @@ async function processWorkItemEvent(
 				),
 			)
 			.limit(1)
-			.then((rows) => rows[0]);
+			.then((rows: { userId: string }[]) => rows[0]);
 		assigneeId = matchedMember?.userId ?? null;
 	}
 

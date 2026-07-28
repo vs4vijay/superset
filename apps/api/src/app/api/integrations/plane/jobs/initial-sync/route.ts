@@ -206,7 +206,9 @@ async function performInitialSync(
 					)
 			: [];
 
-	const userByEmail = new Map(matchedUsers.map((u) => [u.email, u.id]));
+	const userByEmail = new Map<string, string>(
+		matchedUsers.map((u: { id: string; email: string }) => [u.email, u.id]),
+	);
 
 	// 7. Map and upsert tasks for each project
 	for (const { project, items } of allWorkItems) {

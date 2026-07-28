@@ -82,7 +82,7 @@ async function _resolvePlaneAssigneeId(
 			and(eq(users.id, userId), eq(members.organizationId, organizationId)),
 		)
 		.limit(1)
-		.then((rows) => rows[0]);
+		.then((rows: { email: string }[]) => rows[0]);
 
 	if (!matchedUser?.email) return undefined;
 
@@ -135,7 +135,7 @@ async function syncTaskToPlane(
 					),
 				)
 				.limit(1)
-				.then((rows) => rows[0]);
+				.then((rows: { email: string }[]) => rows[0]);
 			assigneeEmail = matchedUser?.email ?? null;
 		}
 
