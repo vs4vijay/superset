@@ -2,6 +2,7 @@
 
 import { FaGithub, FaSlack } from "react-icons/fa";
 import { SiLinear } from "react-icons/si";
+import { TbBrandPlane } from "react-icons/tb";
 import {
 	IntegrationCard,
 	type IntegrationCardProps,
@@ -31,6 +32,14 @@ const integrations: IntegrationCardProps[] = [
 		category: "Communication",
 		accentColor: "#4A154B",
 		icon: <FaSlack className="size-8" />,
+	},
+	{
+		id: "plane",
+		name: "Plane",
+		description: "Sync work items bidirectionally with Plane.",
+		category: "Task Management",
+		accentColor: "#FF5722",
+		icon: <TbBrandPlane className="size-8" />,
 	},
 ];
 
