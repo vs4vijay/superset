@@ -1,6 +1,6 @@
 # Plane Integration — Vertical Slice Plan
 
-> **Status:** Slice 1 ✅ Complete
+> **Status:** Slice 1 ✅ Complete, Slice 2 ✅ Complete
 > **Date:** 2026-07-28
 > **PRD:** `plans/plane-integration-prd.md`
 > **Pattern reference:** Linear integration (`apps/api/src/app/api/integrations/linear/`)
@@ -122,14 +122,14 @@ Each slice is independently shippable and testable end-to-end. Slices build on e
 
 ### Acceptance criteria
 
-- [ ] After connect, `initial-sync` job runs and imports work items from last 3 months
-- [ ] Plane states appear in `task_statuses` with correct type and progress percentages
-- [ ] Existing local tasks remap from default statuses to Plane statuses (same as Linear behavior)
-- [ ] Work items appear as tasks with correct title, description, priority, status, labels, assignee
-- [ ] Assignee emails match to existing Superset users; unmatched users stored as snapshots
-- [ ] Idempotent: re-running initial-sync upserts, doesn't duplicate
-- [ ] `getProjects` tRPC procedure returns Plane projects for project selector
-- [ ] Pagination handles 0, 1, and 100+ work items correctly
+- [x] After connect, `initial-sync` job runs and imports work items from last 3 months
+- [x] Plane states appear in `task_statuses` with correct type and progress percentages
+- [x] Existing local tasks remap from default statuses to Plane statuses (same as Linear behavior)
+- [x] Work items appear as tasks with correct title, description, priority, status, labels, assignee
+- [x] Assignee emails match to existing Superset users; unmatched users stored as snapshots
+- [x] Idempotent: re-running initial-sync upserts, doesn't duplicate
+- [x] `getProjects` tRPC procedure returns Plane projects for project selector
+- [x] Pagination handles 0, 1, and 100+ work items correctly
 
 ### Key decisions
 

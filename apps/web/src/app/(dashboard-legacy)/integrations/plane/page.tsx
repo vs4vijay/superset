@@ -12,6 +12,7 @@ import { TbBrandPlane } from "react-icons/tb";
 import { api } from "@/trpc/server";
 import { ConnectionControls } from "./components/ConnectionControls";
 import { ErrorHandler } from "./components/ErrorHandler";
+import { ProjectSelector } from "./components/ProjectSelector";
 
 export default async function PlaneIntegrationPage() {
 	const trpc = await api();
@@ -89,6 +90,28 @@ export default async function PlaneIntegrationPage() {
 					/>
 				</CardContent>
 			</Card>
+
+			{isConnected && (
+				<Card>
+					<CardHeader>
+						<CardTitle>Settings</CardTitle>
+						<CardDescription>
+							Configure how tasks sync between Superset and Plane.
+						</CardDescription>
+					</CardHeader>
+					<CardContent className="space-y-4">
+						<div className="space-y-2">
+							<p className="text-sm font-medium">
+								Default project for new tasks
+							</p>
+							<ProjectSelector organizationId={organization.id} />
+							<p className="text-sm text-muted-foreground">
+								Tasks created in Superset will be synced to this Plane project.
+							</p>
+						</div>
+					</CardContent>
+				</Card>
+			)}
 
 			{isConnected && (
 				<Card>

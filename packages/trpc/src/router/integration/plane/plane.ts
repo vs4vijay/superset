@@ -40,6 +40,51 @@ export const planeRouter = {
 				disconnectReason: connection.disconnectReason,
 			};
 		}),
+	getProjects: protectedProcedure
+		.input(z.object({ organizationId: z.uuid() }))
+		.query(async ({ ctx, input }) => {
+			await verifyOrgMembership(ctx.session.user.id, input.organizationId);
+
+			const connection = await db.query.integrationConnections.findFirst({
+				where: and(
+					eq(integrationConnections.organizationId, input.organizationId),
+					eq(integrationConnections.provider, "plane"),
+				),
+			});
+
+			if (!connection || connection.disconnectedAt) {
+				return [];
+			}
+
+			const config = connection.config as PlaneConfig | null;
+			const instanceUrl = config?.instanceUrl ?? "https://api.plane.so";
+			const slug = connection.externalOrgId ?? "";
+
+			const response = await fetch(
+				`${instanceUrl}/api/v1/workspaces/${slug}/projects/`,
+				{
+					headers: {
+						"X-Api-Key": connection.accessToken,
+						"Content-Type": "application/json",
+					},
+				},
+			);
+
+			if (!response.ok) {
+				return [];
+			}
+
+			const data = await response.json();
+			const projects = data.results ?? data ?? [];
+
+			return projects.map(
+				(p: { id: string; name: string; _identifier: string }) => ({
+					id: p.id,
+					name: p.name,
+					identifier: p._identifier,
+				}),
+			);
+		}),
 
 	disconnect: protectedProcedure
 		.input(z.object({ organizationId: z.uuid() }))
@@ -128,14 +173,31 @@ export const planeRouter = {
 			z.object({
 				organizationId: z.uuid(),
 				instanceUrl: z.string().url().optional(),
+				defaultProjectId: z.string().optional(),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
 			await verifyOrgAdmin(ctx.session.user.id, input.organizationId);
 
-			const config: PlaneConfig = {
+			// Fetch existing config to merge
+			const existing = await db.query.integrationConnections.findFirst({
+				where: and(
+					eq(integrationConnections.organizationId, input.organizationId),
+					eq(integrationConnections.provider, "plane"),
+				),
+				columns: { config: true },
+			});
+
+			const existingConfig = (existing?.config as PlaneConfig) ?? {
 				provider: "plane",
-				instanceUrl: input.instanceUrl,
+			};
+
+			const config: PlaneConfig = {
+				...existingConfig,
+				provider: "plane",
+				instanceUrl: input.instanceUrl ?? existingConfig.instanceUrl,
+				defaultProjectId:
+					input.defaultProjectId ?? existingConfig.defaultProjectId,
 			};
 
 			await db

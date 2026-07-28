@@ -2,8 +2,11 @@ import { auth } from "@superset/auth/server";
 import { db } from "@superset/db/client";
 import { integrationConnections } from "@superset/db/schema";
 import { findOrgMembership } from "@superset/db/utils";
+import { Client } from "@upstash/qstash";
 
 import { env } from "@/env";
+
+const qstash = new Client({ token: env.QSTASH_TOKEN });
 
 interface PlaneWorkspaceResponse {
 	id: string;
@@ -100,7 +103,7 @@ export async function POST(request: Request) {
 			connectedByUserId: session.user.id,
 			provider: "plane",
 			accessToken: token,
-			externalOrgId: workspace.id,
+			externalOrgId: workspace.slug,
 			externalOrgName: workspace.name,
 			config,
 		})
@@ -111,13 +114,29 @@ export async function POST(request: Request) {
 			],
 			set: {
 				accessToken: token,
-				externalOrgId: workspace.id,
+				externalOrgId: workspace.slug,
 				externalOrgName: workspace.name,
 				config,
 				disconnectedAt: null,
 				disconnectReason: null,
 			},
 		});
+
+	// Queue initial sync job
+	try {
+		await qstash.publishJSON({
+			url: `${env.NEXT_PUBLIC_API_URL}/api/integrations/plane/jobs/initial-sync`,
+			body: {
+				organizationId,
+				creatorUserId: session.user.id,
+				workspaceSlug: workspace.slug,
+			},
+			retries: 3,
+		});
+	} catch (error) {
+		console.error("Failed to queue Plane initial sync:", error);
+		// Don't fail the connection if sync queue fails
+	}
 
 	return Response.json({
 		success: true,

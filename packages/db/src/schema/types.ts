@@ -10,6 +10,7 @@ export type SlackConfig = {
 export type PlaneConfig = {
 	provider: "plane";
 	instanceUrl?: string;
+	defaultProjectId?: string;
 };
 
 export type IntegrationConfig = LinearConfig | SlackConfig | PlaneConfig;
