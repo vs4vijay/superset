@@ -21,7 +21,7 @@ Each slice is independently shippable and testable end-to-end. Slices build on e
 |---|---|
 | `src/schema/enums.ts` | Add `'plane'` to `integrationProviderValues` |
 | `src/schema/types.ts` | Add `PlaneConfig` type, extend `IntegrationConfig` union |
-| `drizzle/XXXX_add_plane_integration.sql` | `ALTER TYPE integration_provider ADD VALUE IF NOT EXISTS 'plane'` |
+| `drizzle/0064_add_plane_integration.sql` | `ALTER TYPE integration_provider ADD VALUE IF NOT EXISTS 'plane'` |
 
 **apps/api**
 | File | Change |
