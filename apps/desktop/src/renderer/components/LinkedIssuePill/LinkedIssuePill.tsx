@@ -3,12 +3,14 @@ import { toast } from "@superset/ui/sonner";
 import { useNavigate } from "@tanstack/react-router";
 import { XIcon } from "lucide-react";
 import { LinearIcon } from "renderer/components/icons/LinearIcon";
+import { PlaneIcon } from "renderer/components/icons/PlaneIcon";
 
 interface LinkedIssuePillProps {
 	slug: string;
 	title: string;
 	url?: string;
 	taskId?: string;
+	externalProvider?: string | null;
 	onRemove: () => void;
 }
 
@@ -17,6 +19,7 @@ export function LinkedIssuePill({
 	title,
 	url,
 	taskId,
+	externalProvider,
 	onRemove,
 }: LinkedIssuePillProps) {
 	const navigate = useNavigate();
@@ -62,7 +65,11 @@ export function LinkedIssuePill({
 			style={{ cursor: taskId || url ? "pointer" : "default" }}
 		>
 			<div className="relative flex size-7 shrink-0 items-center justify-center rounded-md bg-foreground/10 p-0.5">
-				<LinearIcon className="size-5 rounded-sm transition-opacity group-hover:opacity-0" />
+				{externalProvider === "plane" ? (
+					<PlaneIcon className="size-5 rounded-sm transition-opacity group-hover:opacity-0" />
+				) : (
+					<LinearIcon className="size-5 rounded-sm transition-opacity group-hover:opacity-0" />
+				)}
 				<Button
 					aria-label="Remove linked issue"
 					className="pointer-events-none absolute inset-0 size-7 cursor-pointer rounded-md p-0 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 [&>svg]:size-3"
@@ -84,7 +91,7 @@ export function LinkedIssuePill({
 				<div className="flex items-center gap-1.5 text-muted-foreground text-[10px] uppercase tracking-widest">
 					<span className="max-w-[80px] truncate">{slug}</span>
 					<span>·</span>
-					<span>Linear</span>
+					<span>{externalProvider === "plane" ? "Plane" : "Linear"}</span>
 				</div>
 			</div>
 		</div>

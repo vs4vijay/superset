@@ -85,6 +85,64 @@ export const planeRouter = {
 				}),
 			);
 		}),
+	getStates: protectedProcedure
+		.input(
+			z.object({
+				organizationId: z.uuid(),
+				projectId: z.string().min(1),
+			}),
+		)
+		.query(async ({ ctx, input }) => {
+			await verifyOrgMembership(ctx.session.user.id, input.organizationId);
+
+			const connection = await db.query.integrationConnections.findFirst({
+				where: and(
+					eq(integrationConnections.organizationId, input.organizationId),
+					eq(integrationConnections.provider, "plane"),
+				),
+			});
+
+			if (!connection || connection.disconnectedAt) {
+				return [];
+			}
+
+			const config = connection.config as PlaneConfig | null;
+			const instanceUrl = config?.instanceUrl ?? "https://api.plane.so";
+			const slug = connection.externalOrgId ?? "";
+
+			const response = await fetch(
+				`${instanceUrl}/api/v1/workspaces/${slug}/projects/${input.projectId}/states/`,
+				{
+					headers: {
+						"X-Api-Key": connection.accessToken,
+						"Content-Type": "application/json",
+					},
+				},
+			);
+
+			if (!response.ok) {
+				return [];
+			}
+
+			const data = await response.json();
+			const states = data.results ?? data ?? [];
+
+			return states.map(
+				(s: {
+					id: string;
+					name: string;
+					color: string;
+					group: string;
+					sort_order: number;
+				}) => ({
+					id: s.id,
+					name: s.name,
+					color: s.color,
+					group: s.group,
+					sortOrder: s.sort_order,
+				}),
+			);
+		}),
 
 	disconnect: protectedProcedure
 		.input(z.object({ organizationId: z.uuid() }))

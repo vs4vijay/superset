@@ -46,7 +46,7 @@ export const workspaceProvider: CommandProvider = {
 				title: "Link task",
 				section: "workspace",
 				icon: LinkIcon,
-				keywords: ["issue", "linear"],
+				keywords: ["issue", "linear", "plane"],
 				renderFrame: () => <LinkTaskFrame workspaceId={workspace.id} />,
 			},
 		];

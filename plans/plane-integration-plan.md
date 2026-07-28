@@ -1,6 +1,6 @@
 # Plane Integration — Vertical Slice Plan
 
-> **Status:** Slice 1 ✅ Complete, Slice 2 ✅ Complete
+> **Status:** Slice 1 ✅ Complete, Slice 2 ✅ Complete, Slice 3 ✅ Complete, Slice 4 ✅ Complete, Slice 5 ✅ Complete, Slice 6 ✅ Complete
 > **Date:** 2026-07-28
 > **PRD:** `plans/plane-integration-prd.md`
 > **Pattern reference:** Linear integration (`apps/api/src/app/api/integrations/linear/`)
@@ -193,15 +193,15 @@ POST /api/integrations/plane/webhook
 
 ### Acceptance criteria
 
-- [ ] Webhook endpoint rejects requests without valid HMAC signature (401)
-- [ ] Valid webhook with `workitem.created` creates a new task in Superset
-- [ ] `workitem.updated` upserts existing task (title, description, priority, status, assignee)
-- [ ] `workitem.archived` soft-deletes task
-- [ ] `workitem.deleted` hard-deletes task
-- [ ] `state.created/updated` upserts task status
-- [ ] Duplicate webhooks (same delivery ID) are idempotent — no duplicate tasks
-- [ ] Multi-tenant: one webhook serves all Plane connections for the workspace
-- [ ] Error in one connection's processing doesn't block others (Promise.allSettled)
+- [x] Webhook endpoint rejects requests without valid HMAC signature (401)
+- [x] Valid webhook with `workitem.created` creates a new task in Superset
+- [x] `workitem.updated` upserts existing task (title, description, priority, status, assignee)
+- [x] `workitem.archived` soft-deletes task
+- [x] `workitem.deleted` hard-deletes task
+- [x] `state.created/updated` upserts task status
+- [x] Duplicate webhooks (same delivery ID) are idempotent — no duplicate tasks
+- [x] Multi-tenant: one webhook serves all Plane connections for the workspace
+- [x] Error in one connection's processing doesn't block others (Promise.allSettled)
 
 ### Key decisions
 
@@ -261,15 +261,15 @@ syncTaskToPlane(task, projectId):
 
 ### Acceptance criteria
 
-- [ ] Creating a task in Superset creates a work item in Plane (if Plane connection exists)
-- [ ] Updating a task in Superset updates the work item in Plane
-- [ ] Archiving (soft-deleting) a task in Superset archives the work item in Plane
-- [ ] Newly created tasks get `externalProvider='plane'`, `externalId`, `externalKey`, `externalUrl` populated from Plane response
-- [ ] Status mapping: task status name → Plane state ID lookup
-- [ ] Assignee mapping: Superset user email → Plane user ID lookup
-- [ ] Sync errors written to `tasks.sync_error` (visible in UI for debugging)
-- [ ] `lastSyncedAt` updated on success
-- [ ] No infinite loops: Plane webhook fires → updates task → `syncTask()` sees `lastSyncedAt` is fresh → skips (already synced)
+- [x] Creating a task in Superset creates a work item in Plane (if Plane connection exists)
+- [x] Updating a task in Superset updates the work item in Plane
+- [x] Archiving (soft-deleting) a task in Superset archives the work item in Plane
+- [x] Newly created tasks get `externalProvider='plane'`, `externalId`, `externalKey`, `externalUrl` populated from Plane response
+- [x] Status mapping: task status name → Plane state ID lookup
+- [x] Assignee mapping: Superset user email → Plane user ID lookup
+- [x] Sync errors written to `tasks.sync_error` (visible in UI for debugging)
+- [x] `lastSyncedAt` updated on success
+- [x] No infinite loops: Plane webhook fires → updates task → `syncTask()` sees `lastSyncedAt` is fresh → skips (already synced)
 
 ### Key decisions
 
@@ -299,13 +299,13 @@ syncTaskToPlane(task, projectId):
 
 ### Acceptance criteria
 
-- [ ] Plane logo SVG renders correctly at 16px and 20px sizes
-- [ ] `LinkedTaskChip` shows Plane icon + title + key for tasks with `externalProvider='plane'`
-- [ ] `LinkedIssuePill` shows Plane icon for Plane-linked tasks, click navigates to task or opens external URL
-- [ ] Command palette search includes `'plane'` keyword, returns Plane work items
-- [ ] Sidebar hover card shows Plane icon for Plane-linked tasks
-- [ ] No regressions to Linear icon rendering
-- [ ] All components handle null/undefined `externalProvider` gracefully (backward compatible)
+- [x] Plane logo SVG renders correctly at 16px and 20px sizes
+- [x] `LinkedTaskChip` shows Plane icon + title + key for tasks with `externalProvider='plane'`
+- [x] `LinkedIssuePill` shows Plane icon for Plane-linked tasks, click navigates to task or opens external URL
+- [x] Command palette search includes `'plane'` keyword, returns Plane work items
+- [x] Sidebar hover card shows Plane icon for Plane-linked tasks
+- [x] No regressions to Linear icon rendering
+- [x] All components handle null/undefined `externalProvider` gracefully (backward compatible)
 
 ### Key decisions
 
@@ -335,11 +335,11 @@ syncTaskToPlane(task, projectId):
 
 ### Acceptance criteria
 
-- [ ] After connecting, project dropdown populates with Plane projects
-- [ ] Selecting a project saves to `integration_connections.config.newTasksProjectId`
-- [ ] New tasks created in Superset sync to the selected Plane project
-- [ ] Changing the project doesn't affect existing synced tasks
-- [ ] Dropdown shows project name + identifier (e.g., "Superset (SUP)")
+- [x] After connecting, project dropdown populates with Plane projects
+- [x] Selecting a project saves to `integration_connections.config.newTasksProjectId`
+- [x] New tasks created in Superset sync to the selected Plane project
+- [x] Changing the project doesn't affect existing synced tasks
+- [x] Dropdown shows project name + identifier (e.g., "Superset (SUP)")
 
 ---
 

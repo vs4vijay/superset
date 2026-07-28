@@ -8,6 +8,7 @@ const qstash = new Client({ token: env.QSTASH_TOKEN });
 
 const PROVIDER_ENDPOINTS: Record<string, string> = {
 	linear: "/api/integrations/linear/jobs/sync-task",
+	plane: "/api/integrations/plane/jobs/sync-task",
 };
 
 export async function syncTask(taskId: string) {
