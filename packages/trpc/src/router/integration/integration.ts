@@ -6,6 +6,7 @@ import { z } from "zod";
 import { protectedProcedure } from "../../trpc";
 import { githubRouter } from "./github";
 import { linearRouter } from "./linear";
+import { planeRouter } from "./plane";
 import { slackRouter } from "./slack";
 import { verifyOrgMembership } from "./utils";
 
@@ -13,6 +14,7 @@ export const integrationRouter = {
 	github: githubRouter,
 	linear: linearRouter,
 	slack: slackRouter,
+	plane: planeRouter,
 
 	list: protectedProcedure
 		.input(z.object({ organizationId: z.uuid() }))

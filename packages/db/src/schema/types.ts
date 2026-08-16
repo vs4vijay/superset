@@ -7,7 +7,15 @@ export type SlackConfig = {
 	provider: "slack";
 };
 
-export type IntegrationConfig = LinearConfig | SlackConfig;
+export type PlaneConfig = {
+	provider: "plane";
+	instanceUrl?: string;
+	newTasksProjectId?: string;
+	/** @deprecated Read-only compatibility for pre-release Plane connections. */
+	defaultProjectId?: string;
+};
+
+export type IntegrationConfig = LinearConfig | SlackConfig | PlaneConfig;
 
 /**
  * A trigger scope slot. `null` is unconfigured and never matches; it is

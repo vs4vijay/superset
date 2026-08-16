@@ -41,6 +41,8 @@ export const env = createEnv({
 		SLACK_BILLING_WEBHOOK_URL: z.string().url(),
 		SENTRY_AUTH_TOKEN: z.string().optional(),
 		RELAY_URL: z.string().url(),
+		PLANE_API_BASE_URL: z.string().url().default("https://api.plane.so"),
+		PLANE_WEBHOOK_SECRET: z.string().optional(),
 	},
 	client: {
 		NEXT_PUBLIC_API_URL: z.string().url(),
