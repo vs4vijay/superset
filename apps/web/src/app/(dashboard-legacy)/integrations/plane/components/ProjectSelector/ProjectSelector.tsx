@@ -18,6 +18,12 @@ interface ProjectSelectorProps {
 	organizationId: string;
 }
 
+interface PlaneProject {
+	id: string;
+	name: string;
+	identifier: string;
+}
+
 export function ProjectSelector({ organizationId }: ProjectSelectorProps) {
 	const trpc = useTRPC();
 	const queryClient = useQueryClient();
@@ -55,15 +61,17 @@ export function ProjectSelector({ organizationId }: ProjectSelectorProps) {
 	}, [showSuccess]);
 
 	const handleChange = (projectId: string) => {
-		updateMutation.mutate({ organizationId, defaultProjectId: projectId });
+		updateMutation.mutate({ organizationId, newTasksProjectId: projectId });
 	};
 
 	if (projectsQuery.isLoading || connectionQuery.isLoading) {
 		return <Skeleton className="h-9 w-48" />;
 	}
 
-	const projects = projectsQuery.data ?? [];
-	const currentProjectId = connectionQuery.data?.config?.defaultProjectId;
+	const projects: PlaneProject[] = projectsQuery.data ?? [];
+	const currentProjectId =
+		connectionQuery.data?.config?.newTasksProjectId ??
+		connectionQuery.data?.config?.defaultProjectId;
 
 	if (projects.length === 0) {
 		return (
@@ -86,7 +94,9 @@ export function ProjectSelector({ organizationId }: ProjectSelectorProps) {
 				<SelectContent>
 					{projects.map((project) => (
 						<SelectItem key={project.id} value={project.id}>
-							{project.name}
+							{project.identifier
+								? `${project.name} (${project.identifier})`
+								: project.name}
 						</SelectItem>
 					))}
 				</SelectContent>

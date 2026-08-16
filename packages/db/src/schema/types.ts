@@ -10,6 +10,8 @@ export type SlackConfig = {
 export type PlaneConfig = {
 	provider: "plane";
 	instanceUrl?: string;
+	newTasksProjectId?: string;
+	/** @deprecated Read-only compatibility for pre-release Plane connections. */
 	defaultProjectId?: string;
 };
 

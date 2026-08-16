@@ -9,7 +9,7 @@ interface PlaneState {
 	name: string;
 	color: string;
 	group: "backlog" | "unstarted" | "started" | "completed" | "cancelled";
-	sort_order: number;
+	sort_order: number | null;
 }
 
 // Map Plane state groups to our task status types
@@ -67,17 +67,20 @@ export async function syncStates({
 	// Calculate progress for "started" states
 	const startedStates = statesByType.get("started") || [];
 	const progressMap = calculateProgressForStates(
-		startedStates.map((s) => ({ name: s.name, position: s.sort_order })),
+		startedStates.map((state, index) => ({
+			name: state.name,
+			position: state.sort_order ?? index,
+		})),
 	);
 
-	const values = states.map((state) => {
+	const values = states.map((state, index) => {
 		const type = mapGroupToType(state.group);
 		return {
 			organizationId,
 			name: state.name,
 			color: state.color,
 			type,
-			position: state.sort_order,
+			position: state.sort_order ?? index,
 			progressPercent:
 				type === "started" ? (progressMap.get(state.name) ?? null) : null,
 			externalProvider: "plane" as const,

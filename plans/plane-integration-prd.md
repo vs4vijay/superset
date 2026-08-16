@@ -17,7 +17,7 @@ Superset currently integrates with Linear as its sole ticketing provider via a m
 1. **Bidirectional sync** — Plane work items ↔ Superset tasks, with real-time webhook updates and initial bulk import.
 2. **Settings UI** — Connect/disconnect Plane, select default project, configure webhook URL.
 3. **Desktop UX parity** — Plane work items appear in task chips, command palette search, and sidebar hover cards alongside Linear items.
-4. **Self-hosted support** — The integration must work against any Plane instance URL (cloud or self-hosted), not just `api.plane.so`.
+4. **Self-hosted support** — The integration works against current Plane Cloud and publicly reachable HTTPS self-hosted instances using the supported `/work-items/` API. Private-network, plaintext HTTP, and legacy `/issues/`-only instances are intentionally rejected to prevent PAT forwarding and SSRF.
 
 ## Non-Goals
 
@@ -395,4 +395,4 @@ Strategy:
 - [ ] Tasks created/updated in Superset push changes back to Plane
 - [ ] Plane tasks appear in desktop task chips, command palette, and sidebar
 - [ ] No regressions to existing Linear/GitHub/Slack integrations
-- [ ] Works against both `api.plane.so` and custom self-hosted URLs
+- [ ] Works against both `api.plane.so` and public HTTPS self-hosted URLs running a current Plane release

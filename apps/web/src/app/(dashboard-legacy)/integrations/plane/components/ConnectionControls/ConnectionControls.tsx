@@ -17,7 +17,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Unplug } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { api } from "@/trpc/react";
 
 interface ConnectionControlsProps {
 	organizationId: string;
@@ -35,11 +34,10 @@ export function ConnectionControls({
 	const router = useRouter();
 	const queryClient = useQueryClient();
 	const [token, setToken] = useState("");
-	const [instanceUrl, setInstanceUrl] = useState("");
+	const [workspaceUrl, setWorkspaceUrl] = useState("");
+	const [instanceUrl, setInstanceUrl] = useState("https://api.plane.so");
 	const [error, setError] = useState<string | null>(null);
 	const [isConnecting, setIsConnecting] = useState(false);
-
-	const _trpc = api.useUtils();
 
 	const disconnectMutation = useMutation({
 		mutationFn: async () => {
@@ -64,6 +62,14 @@ export function ConnectionControls({
 			setError("Please enter your Plane API token.");
 			return;
 		}
+		if (!workspaceUrl.trim()) {
+			setError("Please enter your Plane workspace URL or slug.");
+			return;
+		}
+		if (!instanceUrl.trim()) {
+			setError("Please enter your Plane instance URL.");
+			return;
+		}
 
 		setError(null);
 		setIsConnecting(true);
@@ -73,11 +79,13 @@ export function ConnectionControls({
 				`${process.env.NEXT_PUBLIC_API_URL}/api/integrations/plane/connect`,
 				{
 					method: "POST",
+					credentials: "include",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({
 						organizationId,
 						token: token.trim(),
-						instanceUrl: instanceUrl.trim() || undefined,
+						workspaceUrl: workspaceUrl.trim(),
+						instanceUrl: instanceUrl.trim(),
 					}),
 				},
 			);
@@ -113,7 +121,7 @@ export function ConnectionControls({
 						variant="destructive"
 						onClick={() => {
 							setToken("");
-							setInstanceUrl("");
+							setWorkspaceUrl("");
 						}}
 					>
 						Reconnect Plane
@@ -187,6 +195,21 @@ export function ConnectionControls({
 	return (
 		<div className="space-y-4">
 			<div className="space-y-2">
+				<label htmlFor="plane-instance-url" className="text-sm font-medium">
+					Instance URL
+				</label>
+				<Input
+					id="plane-instance-url"
+					placeholder="https://api.plane.so"
+					value={instanceUrl}
+					onChange={(e) => setInstanceUrl(e.target.value)}
+				/>
+				<p className="text-xs text-muted-foreground">
+					Use https://api.plane.so for Plane Cloud or your public self-hosted
+					Plane origin.
+				</p>
+			</div>
+			<div className="space-y-2">
 				<label htmlFor="plane-token" className="text-sm font-medium">
 					API Token
 				</label>
@@ -202,19 +225,17 @@ export function ConnectionControls({
 				</p>
 			</div>
 			<div className="space-y-2">
-				<label htmlFor="plane-instance-url" className="text-sm font-medium">
-					Instance URL <span className="text-muted-foreground">(optional)</span>
+				<label htmlFor="plane-workspace-url" className="text-sm font-medium">
+					Workspace URL or slug
 				</label>
 				<Input
-					id="plane-instance-url"
-					type="url"
-					placeholder="https://api.plane.so"
-					value={instanceUrl}
-					onChange={(e) => setInstanceUrl(e.target.value)}
+					id="plane-workspace-url"
+					placeholder="https://app.plane.so/my-workspace"
+					value={workspaceUrl}
+					onChange={(e) => setWorkspaceUrl(e.target.value)}
 				/>
 				<p className="text-xs text-muted-foreground">
-					Leave blank if using Plane Cloud. Enter your self-hosted instance URL
-					if applicable.
+					Paste your Plane workspace URL, or enter its slug directly.
 				</p>
 			</div>
 			{error && (

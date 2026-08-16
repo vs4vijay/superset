@@ -6,7 +6,7 @@ export interface PlaneWorkItem {
 	id: string;
 	name: string;
 	description: string | null;
-	priority: number;
+	priority: number | "urgent" | "high" | "medium" | "low" | "none";
 	start_date: string | null;
 	target_date: string | null;
 	created_at: string;
@@ -35,6 +35,7 @@ export interface PlaneWorkItem {
 interface WorkItemsResponse {
 	results: PlaneWorkItem[];
 	next_cursor: string | null;
+	next_page_results?: boolean;
 }
 
 interface WorkflowStateWithPosition {
@@ -113,7 +114,7 @@ export async function fetchAllWorkItems(
 		const items = data.results ?? [];
 		allItems.push(...items);
 
-		cursor = data.next_cursor;
+		cursor = data.next_page_results === false ? null : data.next_cursor;
 	} while (cursor);
 
 	return allItems;
@@ -126,6 +127,9 @@ export function mapWorkItemToTask(
 	userByEmail: Map<string, string>,
 	statusByExternalId: Map<string, string>,
 	projectId: string,
+	projectIdentifier: string,
+	instanceUrl: string,
+	workspaceSlug: string,
 ) {
 	// Match primary assignee by email
 	const primaryAssignee = item.assignees?.[0];
@@ -150,7 +154,7 @@ export function mapWorkItemToTask(
 	}
 
 	// Build slug from sequence_id (Plane uses numeric IDs)
-	const slug = `PLANE-${item.sequence_id}`;
+	const slug = `${projectIdentifier}-${item.sequence_id}`;
 
 	return {
 		organizationId,
@@ -174,7 +178,7 @@ export function mapWorkItemToTask(
 		externalProvider: "plane" as const,
 		externalId: item.id,
 		externalKey: slug,
-		externalUrl: null, // Plane doesn't provide item URLs in the list response
+		externalUrl: `${instanceUrl === "https://api.plane.so" ? "https://app.plane.so" : instanceUrl}/${workspaceSlug}/projects/${projectId}/issues/${item.id}`,
 		externalProjectId: projectId,
 		externalProjectName: null, // Will be set if we have project info
 		externalCycleId: item.cycle?.id ?? null,

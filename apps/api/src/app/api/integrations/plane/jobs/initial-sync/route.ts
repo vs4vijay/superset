@@ -1,8 +1,9 @@
 import { buildConflictUpdateColumns, db } from "@superset/db";
 import { members, taskStatuses, tasks, users } from "@superset/db/schema";
 import {
+	fetchAllPlaneProjects,
 	getPlaneClient,
-	type PlaneClient,
+	type PlaneProject,
 } from "@superset/trpc/integrations/plane";
 import { Receiver } from "@upstash/qstash";
 import { and, eq, inArray, isNull } from "drizzle-orm";
@@ -72,40 +73,22 @@ export async function POST(request: Request) {
 	return Response.json({ success: true });
 }
 
-interface PlaneProject {
-	id: string;
-	name: string;
-	_identifier: string;
-}
-
-async function fetchAllProjects(client: PlaneClient): Promise<PlaneProject[]> {
-	const response = await client.fetch(
-		`/api/v1/workspaces/${client.slug}/projects/`,
-	);
-
-	if (!response.ok) {
-		throw new Error(`Failed to fetch Plane projects: ${response.status}`);
-	}
-
-	const data = await response.json();
-	return data.results ?? data ?? [];
-}
-
 async function performInitialSync(
-	client: PlaneClient,
+	client: NonNullable<Awaited<ReturnType<typeof getPlaneClient>>>,
 	organizationId: string,
 	creatorUserId: string,
 ) {
 	// 1. Fetch all projects in the workspace
-	const projects = await fetchAllProjects(client);
+	const projects = await fetchAllPlaneProjects(client);
 
 	if (projects.length === 0) {
 		return;
 	}
 
-	// 2. Sync states from all projects (statuses are workspace-wide in Plane)
-	// We sync states from the first project, then use them for all work items
-	await syncStates({ client, organizationId, projectId: projects[0].id });
+	// 2. Sync each project's states because Plane state IDs are project-specific.
+	for (const project of projects) {
+		await syncStates({ client, organizationId, projectId: project.id });
+	}
 
 	// 3. Remap existing local tasks from default statuses to Plane statuses
 	const allStatuses = await db.query.taskStatuses.findMany({
@@ -220,6 +203,9 @@ async function performInitialSync(
 				userByEmail,
 				updatedStatusByExternalId,
 				project.id,
+				project.identifier ?? project._identifier ?? "PLANE",
+				client.instanceUrl,
+				client.slug,
 			),
 		);
 

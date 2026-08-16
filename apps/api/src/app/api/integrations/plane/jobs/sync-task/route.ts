@@ -40,7 +40,7 @@ async function getNewTasksProjectId(
 	}
 
 	const config = connection.config as PlaneConfig;
-	return config.defaultProjectId ?? null;
+	return config.newTasksProjectId ?? config.defaultProjectId ?? null;
 }
 
 async function findPlaneState(
@@ -67,10 +67,39 @@ async function findPlaneState(
 	return match?.id;
 }
 
-async function _resolvePlaneAssigneeId(
+async function findPlaneProjectIdentifier(
+	client: NonNullable<Awaited<ReturnType<typeof getPlaneClient>>>,
+	projectId: string,
+): Promise<string> {
+	const response = await client.fetch(
+		`/api/v1/workspaces/${client.slug}/projects/${projectId}/`,
+	);
+	if (!response.ok) return "PLANE";
+
+	const project = (await response.json()) as {
+		identifier?: string;
+		_identifier?: string;
+	};
+	return project.identifier ?? project._identifier ?? "PLANE";
+}
+
+function buildPlaneWorkItemUrl(
+	client: NonNullable<Awaited<ReturnType<typeof getPlaneClient>>>,
+	projectId: string,
+	workItemId: string,
+): string {
+	const appUrl =
+		client.instanceUrl === "https://api.plane.so"
+			? "https://app.plane.so"
+			: client.instanceUrl.replace(/\/api\/v1\/?$/, "");
+	return `${appUrl}/${client.slug}/projects/${projectId}/issues/${workItemId}`;
+}
+
+async function resolvePlaneAssigneeId(
 	client: Awaited<ReturnType<typeof getPlaneClient>>,
 	organizationId: string,
 	userId: string,
+	projectId: string,
 ): Promise<string | undefined> {
 	if (!client) return undefined;
 
@@ -86,9 +115,19 @@ async function _resolvePlaneAssigneeId(
 
 	if (!matchedUser?.email) return undefined;
 
-	// Plane doesn't have a user search API, so we return the email
-	// and let the caller handle it
-	return undefined;
+	const response = await client.fetch(
+		`/api/v1/workspaces/${client.slug}/projects/${projectId}/members/`,
+	);
+	if (!response.ok) {
+		throw new Error(`Failed to resolve Plane assignee: ${response.status}`);
+	}
+	const data = (await response.json()) as
+		| Array<{ id: string; email: string }>
+		| { results?: Array<{ id: string; email: string }> };
+	const projectMembers = Array.isArray(data) ? data : (data.results ?? []);
+	return projectMembers.find(
+		(member) => member.email.toLowerCase() === matchedUser.email.toLowerCase(),
+	)?.id;
 }
 
 async function syncTaskToPlane(
@@ -121,25 +160,29 @@ async function syncTaskToPlane(
 			? await findPlaneState(client, projectId, taskStatus.name)
 			: undefined;
 
-		// Resolve assignee (Plane uses email-based assignment)
-		let assigneeEmail: string | null = null;
-		if (task.assigneeId) {
-			const matchedUser = await db
-				.select({ email: users.email })
-				.from(users)
-				.innerJoin(members, eq(members.userId, users.id))
-				.where(
-					and(
-						eq(users.id, task.assigneeId),
-						eq(members.organizationId, task.organizationId),
-					),
-				)
-				.limit(1)
-				.then((rows: { email: string }[]) => rows[0]);
-			assigneeEmail = matchedUser?.email ?? null;
+		const assigneeId =
+			task.assigneeId && projectId
+				? await resolvePlaneAssigneeId(
+						client,
+						task.organizationId,
+						task.assigneeId,
+						projectId,
+					)
+				: undefined;
+		if (task.assigneeId && !assigneeId) {
+			throw new Error(
+				"Assigned Superset user is not a member of this Plane project",
+			);
 		}
 
 		if (task.externalProvider === "plane" && task.externalId) {
+			if (!projectId) {
+				return {
+					success: false,
+					error: "Existing Plane task has no project configured",
+				};
+			}
+			const externalId = task.externalId;
 			if (task.deletedAt) {
 				// Archive the work item
 				const response = await client.fetch(
@@ -170,23 +213,17 @@ async function syncTaskToPlane(
 				name: task.title,
 				description: task.description ?? "",
 				priority: mapPriorityToPlane(task.priority),
+				start_date: task.startedAt
+					? task.startedAt.toISOString().split("T")[0]
+					: null,
+				target_date: task.dueDate
+					? task.dueDate.toISOString().split("T")[0]
+					: null,
+				assignees: assigneeId ? [assigneeId] : [],
 			};
 
 			if (stateId) {
 				updateBody.state = stateId;
-			}
-
-			if (task.dueDate) {
-				updateBody.target_date = task.dueDate.toISOString().split("T")[0];
-			}
-
-			if (task.startedAt) {
-				updateBody.start_date = task.startedAt.toISOString().split("T")[0];
-			}
-
-			// Plane expects assignees as array of user IDs or emails
-			if (assigneeEmail) {
-				updateBody.assignees = [assigneeEmail];
 			}
 
 			const response = await client.fetch(
@@ -207,6 +244,24 @@ async function syncTaskToPlane(
 			await db
 				.update(tasks)
 				.set({
+					...(task.externalKey?.startsWith("PLANE-")
+						? await (async () => {
+								const identifier = await findPlaneProjectIdentifier(
+									client,
+									projectId,
+								);
+								const externalKey = `${identifier}-${task.externalKey?.split("-").at(-1)}`;
+								return {
+									slug: externalKey,
+									externalKey,
+									externalUrl: buildPlaneWorkItemUrl(
+										client,
+										projectId,
+										externalId,
+									),
+								};
+							})()
+						: {}),
 					lastSyncedAt: new Date(),
 					syncError: null,
 				})
@@ -215,8 +270,8 @@ async function syncTaskToPlane(
 			return {
 				success: true,
 				externalId: task.externalId,
-				externalKey: task.externalKey,
-				externalUrl: task.externalUrl,
+				externalKey: task.externalKey ?? undefined,
+				externalUrl: task.externalUrl ?? undefined,
 			};
 		}
 
@@ -243,8 +298,8 @@ async function syncTaskToPlane(
 			createBody.start_date = task.startedAt.toISOString().split("T")[0];
 		}
 
-		if (assigneeEmail) {
-			createBody.assignees = [assigneeEmail];
+		if (assigneeId) {
+			createBody.assignees = [assigneeId];
 		}
 
 		const response = await client.fetch(
@@ -263,17 +318,22 @@ async function syncTaskToPlane(
 		}
 
 		const workItem = await response.json();
-		const instanceUrl = client.instanceUrl;
-		const externalUrl = `${instanceUrl.replace(/\/api\/v1$/, "")}/plane/workspaces/${client.slug}/projects/${projectId}/issues/${workItem.id}`;
+		const projectIdentifier = await findPlaneProjectIdentifier(
+			client,
+			projectId,
+		);
+		const externalKey = `${projectIdentifier}-${workItem.sequence_id}`;
+		const externalUrl = buildPlaneWorkItemUrl(client, projectId, workItem.id);
 
 		await db
 			.update(tasks)
 			.set({
-				slug: `PLANE-${workItem.sequence_id}`,
+				slug: externalKey,
 				externalProvider: "plane",
 				externalId: workItem.id,
-				externalKey: `PLANE-${workItem.sequence_id}`,
+				externalKey,
 				externalUrl,
+				externalProjectId: projectId,
 				lastSyncedAt: new Date(),
 				syncError: null,
 			})
@@ -282,7 +342,7 @@ async function syncTaskToPlane(
 		return {
 			success: true,
 			externalId: workItem.id,
-			externalKey: `PLANE-${workItem.sequence_id}`,
+			externalKey,
 			externalUrl,
 		};
 	} catch (error) {
@@ -301,30 +361,33 @@ async function syncTaskToPlane(
 export async function POST(request: Request) {
 	const body = await request.text();
 	const signature = request.headers.get("upstash-signature");
+	const isDev = env.NODE_ENV === "development";
 
-	if (!signature) {
+	if (!isDev && !signature) {
 		return Response.json({ error: "Missing signature" }, { status: 401 });
 	}
 
-	try {
-		const isValid = await receiver.verify({
-			body,
-			signature,
-			url: `${env.NEXT_PUBLIC_API_URL}/api/integrations/plane/jobs/sync-task`,
-		});
+	if (!isDev && signature) {
+		try {
+			const isValid = await receiver.verify({
+				body,
+				signature,
+				url: `${env.NEXT_PUBLIC_API_URL}/api/integrations/plane/jobs/sync-task`,
+			});
 
-		if (!isValid) {
-			return Response.json({ error: "Invalid signature" }, { status: 401 });
+			if (!isValid) {
+				return Response.json({ error: "Invalid signature" }, { status: 401 });
+			}
+		} catch (verifyError) {
+			console.error(
+				"[plane/sync-task] Signature verification failed:",
+				verifyError,
+			);
+			return Response.json(
+				{ error: "Signature verification failed" },
+				{ status: 401 },
+			);
 		}
-	} catch (verifyError) {
-		console.error(
-			"[plane/sync-task] Signature verification failed:",
-			verifyError,
-		);
-		return Response.json(
-			{ error: "Signature verification failed" },
-			{ status: 401 },
-		);
 	}
 
 	const parsed = payloadSchema.safeParse(JSON.parse(body));

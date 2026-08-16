@@ -2,8 +2,19 @@
 
 > **Status:** Slice 1 ✅ Complete, Slice 2 ✅ Complete, Slice 3 ✅ Complete, Slice 4 ✅ Complete, Slice 5 ✅ Complete, Slice 6 ✅ Complete
 > **Date:** 2026-07-28
+> **Last validated:** 2026-08-15
 > **PRD:** `plans/plane-integration-prd.md`
 > **Pattern reference:** Linear integration (`apps/api/src/app/api/integrations/linear/`)
+
+## Validation status
+
+- `bun test src/app/api/integrations/plane/jobs/initial-sync/utils.test.ts`: 9 passed
+- `packages/trpc`: `bun run typecheck` passed
+- Repository `bun run lint`: passed (5,489 files, no warnings or errors)
+- `apps/api`, `apps/web`, and `packages/trpc`: targeted typechecks passed
+- Live Plane Cloud verification against workspace `ren3`: connect, invalid-token rejection, 35-project selection, config persistence, initial import (1,056 tasks and 145 statuses), task creation, and task update passed
+- Local QStash delivery was replaced by direct development calls to the same signed job routes; production webhook registration/delivery still requires a publicly reachable API URL
+- Screenshots and API-backed visual evidence: `.images/plane-e2e/`
 
 Each slice is independently shippable and testable end-to-end. Slices build on each other — each adds a capability that works without requiring later slices.
 
@@ -205,7 +216,7 @@ POST /api/integrations/plane/webhook
 
 ### Key decisions
 
-- **Manual HMAC verification** — Unlike Linear which uses their SDK's `LinearWebhookClient`, we compute HMAC-SHA256 manually with Node's `crypto` module. Simpler, no SDK dependency.
+- **Manual HMAC verification** — Unlike Linear which uses their SDK's `LinearWebhookClient`, we compute HMAC-SHA256 manually with Node's `crypto` module. The configured webhook URL includes the integration connection ID so identical workspace slugs on different Plane instances cannot cross-route events.
 - **Webhook registration is manual** — User must configure the webhook URL in Plane settings. Auto-registration via API is Phase 2. Document the webhook URL (`/api/integrations/plane/webhook`) in the settings UI.
 - **No state webhook handling in initial scope** — If a user creates a new state in Plane, it won't appear until next initial-sync. Add state webhook processing as a fast-follow. (Linear has the same gap: SUPER-237.)
 

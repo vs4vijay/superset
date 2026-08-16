@@ -10,7 +10,7 @@ import {
 	webhookEvents,
 } from "@superset/db/schema";
 import { mapPriorityFromPlane } from "@superset/trpc/integrations/plane";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { env } from "@/env";
 
 // --- Plane webhook event types ---
@@ -19,7 +19,7 @@ interface PlaneWorkItemPayload {
 	id: string;
 	name: string;
 	description: string | null;
-	priority: number;
+	priority: number | "urgent" | "high" | "medium" | "low" | "none";
 	start_date: string | null;
 	target_date: string | null;
 	created_at: string;
@@ -54,7 +54,7 @@ interface PlaneStatePayload {
 	name: string;
 	color: string;
 	group: string;
-	sort_order: number;
+	sort_order: number | null;
 	project_id: string;
 	workspace_id: string;
 }
@@ -82,16 +82,17 @@ function verifyPlaneSignature(
 
 // --- Connection lookup ---
 
-async function findConnectionsForWorkspace(
+async function findConnectionForWorkspace(
+	connectionId: string,
 	workspaceSlug: string,
-): Promise<SelectIntegrationConnection[]> {
-	return db.query.integrationConnections.findMany({
+): Promise<SelectIntegrationConnection | undefined> {
+	return db.query.integrationConnections.findFirst({
 		where: and(
+			eq(integrationConnections.id, connectionId),
 			eq(integrationConnections.externalOrgId, workspaceSlug),
 			eq(integrationConnections.provider, "plane"),
 			isNull(integrationConnections.disconnectedAt),
 		),
-		orderBy: [asc(integrationConnections.id)],
 	});
 }
 
@@ -152,6 +153,7 @@ async function processForConnection(
 				body.entity as PlaneWorkItemPayload,
 				connection,
 				body.project?.id,
+				body.project?.identifier,
 			);
 		} else if (eventType.startsWith("state.")) {
 			outcome = await processStateEvent(
@@ -186,6 +188,7 @@ async function processWorkItemEvent(
 	item: PlaneWorkItemPayload,
 	connection: SelectIntegrationConnection,
 	projectId: string,
+	projectIdentifier: string,
 ): Promise<"processed" | "skipped"> {
 	const action = eventType.split(".")[1]; // "created", "updated", "archived", "deleted"
 
@@ -262,9 +265,13 @@ async function processWorkItemEvent(
 		assigneeAvatarUrl = primaryAssignee.avatar_url;
 	}
 
-	const slug = `PLANE-${item.sequence_id}`;
+	const slug = `${projectIdentifier || "PLANE"}-${item.sequence_id}`;
 	const config = connection.config as { instanceUrl?: string } | null;
 	const instanceUrl = config?.instanceUrl ?? "https://api.plane.so";
+	const appUrl =
+		instanceUrl === "https://api.plane.so"
+			? "https://app.plane.so"
+			: instanceUrl.replace(/\/api\/v1\/?$/, "");
 
 	const taskData = {
 		slug,
@@ -285,7 +292,7 @@ async function processWorkItemEvent(
 		externalProvider: "plane" as const,
 		externalId: item.id,
 		externalKey: slug,
-		externalUrl: `${instanceUrl.replace(/\/api\/v1$/, "")}/plane/workspaces/${connection.externalOrgId}/projects/${projectId}/issues/${item.id}`,
+		externalUrl: `${appUrl}/${connection.externalOrgId}/projects/${projectId}/issues/${item.id}`,
 		externalProjectId: projectId,
 		externalProjectName: null,
 		externalCycleId: item.cycle?.id ?? null,
@@ -319,7 +326,7 @@ async function processStateEvent(
 		unstarted: "unstarted",
 		started: "started",
 		completed: "completed",
-		cancelled: "cancelled",
+		cancelled: "canceled",
 	};
 
 	const statusType = groupToType[state.group];
@@ -341,8 +348,8 @@ async function processStateEvent(
 				| "unstarted"
 				| "started"
 				| "completed"
-				| "cancelled",
-			position: state.sort_order,
+				| "canceled",
+			position: state.sort_order ?? 0,
 			externalProvider: "plane",
 			externalId: state.id,
 		})
@@ -355,7 +362,7 @@ async function processStateEvent(
 			set: {
 				name: state.name,
 				color: state.color,
-				position: state.sort_order,
+				position: state.sort_order ?? 0,
 			},
 		});
 
@@ -404,10 +411,17 @@ export async function POST(request: Request) {
 			{ status: 400 },
 		);
 	}
+	const connectionId = new URL(request.url).searchParams.get("connectionId");
+	if (!connectionId) {
+		return Response.json({ error: "Missing connection ID" }, { status: 400 });
+	}
 
-	const connections = await findConnectionsForWorkspace(workspaceSlug);
+	const connection = await findConnectionForWorkspace(
+		connectionId,
+		workspaceSlug,
+	);
 
-	if (connections.length === 0) {
+	if (!connection) {
 		console.log(
 			"[plane/webhook] No active connections for workspace:",
 			workspaceSlug,
@@ -415,17 +429,15 @@ export async function POST(request: Request) {
 		return Response.json({ success: true, status: "no_subscribers" });
 	}
 
-	const results = await Promise.all(
-		connections.map((connection) =>
-			processForConnection(eventType, deliveryId, parsed, connection).catch(
-				(error) => ({
-					connectionId: connection.id,
-					outcome: "failed" as const,
-					error: error instanceof Error ? error.message : "Unknown error",
-				}),
-			),
+	const results = [
+		await processForConnection(eventType, deliveryId, parsed, connection).catch(
+			(error) => ({
+				connectionId: connection.id,
+				outcome: "failed" as const,
+				error: error instanceof Error ? error.message : "Unknown error",
+			}),
 		),
-	);
+	];
 
 	const anyFailed = results.some((r) => r.outcome === "failed");
 	const allFailed = results.every((r) => r.outcome === "failed");

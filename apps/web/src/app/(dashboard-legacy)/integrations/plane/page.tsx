@@ -8,7 +8,7 @@ import {
 } from "@superset/ui/card";
 import { AlertTriangle, ArrowLeft, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
-import { TbBrandPlane } from "react-icons/tb";
+import { TbPlane } from "react-icons/tb";
 import { api } from "@/trpc/server";
 import { ConnectionControls } from "./components/ConnectionControls";
 import { ErrorHandler } from "./components/ErrorHandler";
@@ -48,7 +48,7 @@ export default async function PlaneIntegrationPage() {
 
 			<div className="flex items-start gap-6">
 				<div className="flex size-16 items-center justify-center rounded-xl border bg-card p-3">
-					<TbBrandPlane className="size-10" />
+					<TbPlane className="size-10" />
 				</div>
 				<div className="flex-1">
 					<div className="flex items-center gap-3">
@@ -124,7 +124,7 @@ export default async function PlaneIntegrationPage() {
 					</CardHeader>
 					<CardContent>
 						<code className="rounded bg-muted px-3 py-2 text-sm">
-							{`${process.env.NEXT_PUBLIC_API_URL ?? ""}/api/integrations/plane/webhook`}
+							{`${process.env.NEXT_PUBLIC_API_URL ?? ""}/api/integrations/plane/webhook?connectionId=${connection?.id ?? ""}`}
 						</code>
 						<p className="mt-2 text-sm text-muted-foreground">
 							Add this URL as an incoming webhook in your Plane workspace
